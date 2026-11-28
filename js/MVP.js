@@ -30,7 +30,7 @@ async function fetchMVPData() {
         const text = await response.text();
         
         // Parse Google Sheets JSON response
-        const jsonText = text.substring(47).slice(0, -2);
+        const jsonText = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
         const data = JSON.parse(jsonText);
         
         if (data && data.table && data.table.rows) {
@@ -60,8 +60,8 @@ function parseMVPData(rows) {
     }
 
     // The sheet's Show checkbox is on the first data row (column E).
-    if (rows.length > startIndex && rows[startIndex] && rows[startIndex].c) {
-        const showValue = getCellValue(rows[startIndex].c[4]);
+    if (rows.length > 0) {
+        const showValue = rows.map(row => row && row.c ? getCellValue(row.c[4]).toLowerCase() : '').find(value => value === 'true') || ''; 
         shouldShowMVP = showValue === 'TRUE' || showValue === 'true' || showValue === true;
     }
 
