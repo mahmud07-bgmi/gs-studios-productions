@@ -49,58 +49,52 @@ async function fetchMVPData() {
 function parseMVPData(rows) {
     mvpData = [];
     shouldShowMVP = false;
-    
-    // Check if first row is header by looking at the content
+
+    // Skip the header row when present.
     let startIndex = 0;
     if (rows.length > 0 && rows[0] && rows[0].c) {
         const firstRowData = getCellValue(rows[0].c[0]) || '';
-        // If first row contains "team_name" or similar header text, skip it
         if (firstRowData.toLowerCase().includes('team') || firstRowData.toLowerCase().includes('name')) {
             startIndex = 1;
         }
     }
-    
-    // Check the "show" value from column E (index 4) of the first data row
+
+    // The sheet's Show checkbox is on the first data row (column E).
     if (rows.length > startIndex && rows[startIndex] && rows[startIndex].c) {
         const showValue = getCellValue(rows[startIndex].c[4]);
-        shouldShowMVP = (showValue === 'TRUE' || showValue === 'true' || showValue === true || showValue === 'TRUE');
+        shouldShowMVP = showValue === 'TRUE' || showValue === 'true' || showValue === true;
     }
-    
-    // If show is FALSE, hide everything and return
+
     if (!shouldShowMVP) {
         hideAllCards();
         return;
     }
-    
-    // Process data rows (get exactly 4 players, or as many as available)
-    const endIndex = Math.min(rows.length, startIndex + 4);
-    
-    for (let i = startIndex; i < endIndex; i++) {
+
+    // Team names may be entered once for a group of players, leaving
+    // the team-name cells below blank. Carry the last name forward.
+    let lastTeamName = '';
+    for (let i = startIndex; i < rows.length && mvpData.length < 4; i++) {
         const row = rows[i];
-        
-        if (row && row.c) {
-            const teamName = getCellValue(row.c[0]);
-            const playerName = getCellValue(row.c[1]);
-            const finish = getCellValue(row.c[2]);
-            const contribution = getCellValue(row.c[3]);
-            
-            // Only require team name and player name to be non-empty
-            if (teamName && playerName) {
-                const mvpEntry = {
-                    teamName: teamName,
-                    playerName: playerName,
-                    finish: formatFinish(finish || '0'),
-                    contribution: formatContribution(contribution || '0')
-                };
-                
-                mvpData.push(mvpEntry);
-            }
-        }
+        if (!row || !row.c) continue;
+
+        const rowTeamName = getCellValue(row.c[0]);
+        if (rowTeamName) lastTeamName = rowTeamName;
+
+        const playerName = getCellValue(row.c[1]);
+        if (!lastTeamName || !playerName) continue;
+
+        const finish = getCellValue(row.c[2]);
+        const contribution = getCellValue(row.c[3]);
+        mvpData.push({
+            teamName: lastTeamName,
+            playerName: playerName,
+            finish: formatFinish(finish || '0'),
+            contribution: formatContribution(contribution || '0')
+        });
     }
-    
+
     updateMVPDisplay();
 }
-
 // Get Cell Value Helper
 function getCellValue(cell) {
     if (!cell) {
